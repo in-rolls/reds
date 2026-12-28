@@ -18,8 +18,8 @@ cat(sprintf("Total rows: %s\n", format(nrow(df), big.mark = ",")))
 cat(sprintf("  SEPRI1: %s\n", format(nrow(df1), big.mark = ",")))
 cat(sprintf("  SEPRI2: %s\n", format(nrow(df2), big.mark = ",")))
 cat(sprintf("Total states: %d\n", n_distinct(df$state)))
-cat(sprintf("Total districts: %d\n", n_distinct(df$district)))
-cat(sprintf("Total villages: %d\n", n_distinct(df$village)))
+cat(sprintf("Total districts: %d\n", n_distinct(df$source, df$state, df$district)))
+cat(sprintf("Total village clusters: %d\n", n_distinct(df$source, df$state, df$district, df$village)))
 
 cat("\n")
 cat(strrep("=", 60), "\n")
@@ -29,7 +29,7 @@ cat(strrep("=", 60), "\n")
 state_summary <- df %>%
   group_by(source, state) %>%
   summarise(
-    villages = n_distinct(village),
+    villages = n_distinct(district, village),
     districts = n_distinct(district),
     observations = n(),
     .groups = "drop"
@@ -46,7 +46,7 @@ cat(sprintf(
 ))
 
 obs_per_village <- df %>%
-  group_by(source, village) %>%
+  group_by(source, state, district, village) %>%
   summarise(n = n(), .groups = "drop")
 
 cat("\n")
@@ -71,9 +71,9 @@ p1 <- ggplot(obs_per_village, aes(x = n)) +
              linetype = "dotted", linewidth = 0.6) +
   scale_color_manual(name = "", values = c("Mean" = "#d62728", "Median" = "#2ca02c")) +
   labs(
-    x = "Observations per Village",
+    x = "Observations per Village Cluster",
     y = "Frequency",
-    title = sprintf("Distribution of Observations per Village (n=%d villages)", nrow(obs_per_village))
+    title = sprintf("Distribution of Observations per Village Cluster (n=%d)", nrow(obs_per_village))
   ) +
   theme_minimal() +
   theme(legend.position = "bottom")

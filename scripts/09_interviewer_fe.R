@@ -23,7 +23,7 @@ df <- df %>%
     interviewer_id = as.factor(paste0(source, "_", interviewer_name)),
     village_id = as.factor(paste0(source, "_", state, "_", district, "_", village)),
     state_id = as.factor(paste0(source, "_", state)),
-    is_sc_st = as.numeric(q1_8 %in% c(1, 2)),
+    is_sc_st = as.numeric(q1_8 == 1 | q1_8 == 2),
     is_obc = as.numeric(q1_8 == 3),
     log_land = log1p(q1_10)
   )
@@ -137,21 +137,15 @@ run_fe_comparison <- function(data, outcome_var, outcome_label) {
     return(NULL)
   }
 
-  formula_base <- as.formula(paste0(outcome_var, " ~ 1"))
-  formula_village <- as.formula(paste0(outcome_var, " ~ village_id"))
-  formula_interviewer <- as.formula(paste0(outcome_var, " ~ interviewer_id"))
-  formula_both <- as.formula(paste0(outcome_var, " ~ village_id + interviewer_id"))
-
-  model_base <- lm(formula_base, data = data_clean)
-  model_village <- lm(formula_village, data = data_clean)
-  model_interviewer <- lm(formula_interviewer, data = data_clean)
-  model_both <- lm(formula_both, data = data_clean)
-
-  ss_total <- sum((data_clean[[outcome_var]] - mean(data_clean[[outcome_var]]))^2)
-
-  r2_village <- summary(model_village)$r.squared
-  r2_interviewer <- summary(model_interviewer)$r.squared
-  r2_both <- summary(model_both)$r.squared
+  # Absorb the factors to avoid thousands of dense indicator columns.
+  fit_r2 <- function(effects) {
+    formula <- as.formula(paste(outcome_var, "~ 1 |", effects))
+    fit <- fixest::feols(formula, data = data_clean, fixef.rm = "none")
+    1 - sum(resid(fit)^2) / sum((data_clean[[outcome_var]] - mean(data_clean[[outcome_var]]))^2)
+  }
+  r2_village <- fit_r2("village_id")
+  r2_interviewer <- fit_r2("interviewer_id")
+  r2_both <- fit_r2("village_id + interviewer_id")
 
   r2_int_given_village <- r2_both - r2_village
 

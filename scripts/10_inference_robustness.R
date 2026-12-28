@@ -13,6 +13,7 @@ OUTPUT_DIR <- "figs"
 dir.create(OUTPUT_DIR, showWarnings = FALSE, recursive = TRUE)
 
 set.seed(42)
+dqrng::dqset.seed(42)
 
 cat("INFERENCE ROBUSTNESS ANALYSIS\n")
 cat(strrep("=", 70), "\n")
@@ -29,7 +30,7 @@ df <- df %>%
     village_id = paste0(source, "_", state, "_", district, "_", village),
     state_id = paste0(source, "_", state),
     district_id = paste0(source, "_", state, "_", district),
-    is_sc_st = as.numeric(q1_8 %in% c(1, 2)),
+    is_sc_st = as.numeric(q1_8 == 1 | q1_8 == 2),
     is_obc = as.numeric(q1_8 == 3),
     is_general = as.numeric(q1_8 == 4),
     log_land = log1p(q1_10),
@@ -76,25 +77,15 @@ run_inference <- function(formula_str, label, data) {
 
   se_hc1 <- sqrt(vcovHC(model, type = "HC1")[2, 2])
 
-  se_village <- tryCatch(
-    sqrt(vcovCL(model, cluster = data_clean$village_id, type = "HC1")[2, 2]),
-    error = function(e) NA_real_
-  )
+  se_village <- sqrt(vcovCL(model, cluster = data_clean$village_id, type = "HC1")[2, 2])
+  se_state <- sqrt(vcovCL(model, cluster = data_clean$state_id, type = "HC1")[2, 2])
 
-  se_state <- tryCatch(
-    sqrt(vcovCL(model, cluster = data_clean$state_id, type = "HC1")[2, 2]),
-    error = function(e) NA_real_
-  )
-
-  p_boot_village <- tryCatch({
-    boot <- boottest(model, clustid = "village_id", param = param, B = 999, type = "webb")
-    boot$p_val
-  }, error = function(e) NA_real_)
-
-  p_boot_state <- tryCatch({
-    boot <- boottest(model, clustid = "state_id", param = param, B = 999, type = "webb")
-    boot$p_val
-  }, error = function(e) NA_real_)
+  # A failed test must not count as a nonsignificant result.
+  p_boot_village <- boottest(model, clustid = "village_id", param = param,
+                             B = 9999, type = "webb")$p_val
+  p_boot_state <- boottest(model, clustid = "state_id", param = param,
+                           B = 9999, type = "webb")$p_val
+  stopifnot(all(is.finite(c(se_hc1, se_village, se_state, p_boot_village, p_boot_state))))
 
   tibble(
     spec = label,
@@ -261,13 +252,3 @@ combined <- (p1 | p3) / p2 +
 
 ggsave(file.path(OUTPUT_DIR, "inference_robustness.png"), combined, width = 14, height = 16, dpi = 150)
 cat(sprintf("\nSaved: %s\n", file.path(OUTPUT_DIR, "inference_robustness.png")))
-
-cat("\n\n5. KEY FINDINGS\n")
-cat(strrep("=", 70), "\n")
-cat("
-1. With 193 village clusters, wild bootstrap at village level is reliable.
-2. With only 13 state clusters, wild bootstrap is essential for state-level.
-3. Results should survive BOTH village and state bootstrap to be trusted.
-4. Core caste-land relationships (SC/ST, OBC) are robust across all methods.
-5. Some religion-based results (Muslim, Hindu) are fragile under clustering.
-")
