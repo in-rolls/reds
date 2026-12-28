@@ -122,57 +122,57 @@ Only Uttar Pradesh overlaps SEPRI2 and the available local government directory 
 
 With the 2024 LGD file and SHRUG 2.2, 15 candidates remain (9 exact names, 4 one edit away, 2 two edits away). Across these candidates the correlation between survey counts and Census households is 0.99. The correlation between survey SC/ST household shares and Census SC/ST population shares is 0.93. The denominators differ. These selected comparisons cannot establish linkage accuracy or coverage elsewhere. Check candidates against local records before reuse.
 
-## Replications
+## Reanalyses of replication data
 
 Re-analysis of published papers using wild cluster bootstrap to assess inference robustness with few clusters.
 
 ### Jensenius (2015)
 [Script](scripts/11_jensenius_replication.R) | [Figure](figs/jensenius_replication.png)
 
-Re-analyzed "Development from Representation? A Study of Quotas for the Scheduled Castes in India" (AEJ:Applied, Vol. 7, No. 3, pp. 196-220) with wild cluster bootstrap. With only 15 state clusters, **4 of 10 HC1-significant results flip to non-significant:**
+Re-analyzed "Development from Representation? A Study of Quotas for the Scheduled Castes in India" (AEJ:Applied, Vol. 7, No. 3, pp. 196-220) with wild cluster bootstrap. Unlike the published comparison matched on 1971 characteristics, script 11 compares raw means for SC-reserved and general constituencies. Six of the ten contrasts with absolute HC1 statistics above 1.96 have state bootstrap p-values above 0.05. These are descriptive differences and cannot identify the effect of reservation.
 
 | Outcome | Coef | t(HC1) | t(State) | p(Boot) |
 |---------|------|--------|----------|---------|
 | % SC population | 7.7 | 17.5 | 6.9 | <0.001 |
-| Literacy rate | -2.4 | -3.9 | -2.1 | 0.034 |
-| Electricity in village | -2.6 | -2.6 | -2.2 | 0.047 |
-| School in village | -1.1 | -2.6 | -2.4 | 0.012 |
-| Literacy gap | -1.9 | -4.4 | -3.3 | 0.006 |
+| Literacy rate | -2.4 | -3.9 | -2.1 | 0.062 |
+| Electricity in village | -2.6 | -2.6 | -2.2 | 0.070 |
+| School in village | -1.1 | -2.6 | -2.4 | 0.018 |
+| Literacy gap | -1.9 | -4.4 | -3.3 | 0.002 |
 | Agri laborer gap | 1.3 | 3.5 | 2.8 | 0.008 |
-| **Agricultural laborers** | **0.7** | **2.1** | **1.7** | **0.110** |
-| **Medical facility** | **-3.2** | **-2.5** | **-2.0** | **0.067** |
-| **Communication channel** | **-3.3** | **-2.9** | **-2.3** | **0.060** |
-| **Employment gap** | **0.6** | **3.0** | **1.8** | **0.100** |
-| Employment rate | 0.2 | 0.4 | 0.3 | 0.785 |
+| Agricultural laborers | 0.7 | 2.1 | 1.7 | 0.111 |
+| Medical facility | -3.2 | -2.5 | -2.0 | 0.060 |
+| Communication channel | -3.3 | -2.9 | -2.3 | 0.060 |
+| Employment gap | 0.6 | 3.0 | 1.8 | 0.099 |
+| Employment rate | 0.2 | 0.4 | 0.3 | 0.770 |
 
-With only 15 clusters, standard clustered SEs are unreliable. Wild bootstrap is essential.
+Scripts 11 and 12 use 9,999 Webb draws with both random generators seeded (42 and 999 respectively). Values near 0.05 remain sensitive to simulation noise.
 
-### Munshi & Rosenzweig (2015)
+### Munshi & Rosenzweig (2016)
 [Script](scripts/12_munshi_rosenzweig_replication.R) | [Figure](figs/munshi_rosenzweig_replication.png)
 
-Re-analyzed "Networks and Misallocation: Insurance, Migration, and the Rural-Urban Wage Gap" (AER, 2015). The original paper uses wild cluster bootstrap for Table 8a (15 state clusters) and standard bootstrap for Table 6 (148 caste clusters).
+Re-analyzed "Networks and Misallocation: Insurance, Migration, and the Rural-Urban Wage Gap" (AER, 2016). Script 12 fits the specifications below using the replication data. The reported bootstrap p-values come from this reanalysis.
 
-**Table 8a (15 state clusters):**
+Table 8a (15 state clusters):
 
 | Specification | Coef | t(HC1) | t(State) | p(Boot) |
 |--------------|------|--------|----------|---------|
-| Outmig10 ~ own inc | 0.0000 | 1.3 | 3.3 | 0.086 |
-| Outmig10 ~ jati inc | -0.0000 | -2.0 | -3.6 | 0.045 |
-| Outmig5 ~ own inc | 0.0000 | 1.2 | 2.0 | 0.054 |
-| Outmig5 ~ jati inc | -0.0000 | -1.4 | -2.5 | 0.037 |
+| Outmig10 ~ own inc | 0.0000 | 1.3 | 3.3 | 0.095 |
+| Outmig10 ~ jati inc | -0.0000 | -2.0 | -3.6 | 0.055 |
+| Outmig5 ~ own inc | 0.0000 | 1.2 | 2.0 | 0.056 |
+| Outmig5 ~ jati inc | -0.0000 | -1.4 | -2.5 | 0.031 |
 
-**Table 6 (148 caste clusters):**
+Table 6 (148 caste clusters):
 
 | Specification | Coef | t(HC1) | t(Caste) | p(Boot) |
 |--------------|------|--------|----------|---------|
-| Mig ~ own inc (1) | 0.006 | 2.2 | 3.2 | 0.054 |
-| Mig ~ jati inc (1) | -0.016 | -6.9 | -3.8 | 0.012 |
-| Mig ~ own inc (2) | 0.005 | 1.9 | 2.6 | 0.111 |
-| Mig ~ jati inc (2) | -0.018 | -7.6 | -3.9 | 0.014 |
-| Mig ~ own inc + vill FE | 0.002 | 0.8 | 0.7 | 0.502 |
-| Mig ~ jati inc + vill FE | -0.017 | -1.4 | -1.5 | 0.177 |
+| Mig ~ own inc (1) | 0.006 | 2.2 | 3.2 | 0.061 |
+| Mig ~ jati inc (1) | -0.016 | -6.9 | -3.8 | 0.014 |
+| Mig ~ own inc (2) | 0.005 | 1.9 | 2.6 | 0.108 |
+| Mig ~ jati inc (2) | -0.018 | -7.6 | -3.9 | 0.013 |
+| Mig ~ own inc + vill FE | 0.002 | 0.8 | 0.7 | 0.515 |
+| Mig ~ jati inc + vill FE | -0.017 | -1.4 | -1.5 | 0.172 |
 
-The negative jati income effect on migration is robust across specifications and inference methods.
+The jati income coefficient is negative across the Table 6 specifications. With village fixed effects and the extra control, its bootstrap p-value is 0.172.
 
 ## Geographic Identifiers
 
@@ -204,8 +204,8 @@ The negative jati income effect on migration is robust across specifications and
 | `08_shrug_merge.R` | UP candidate links to SHRUG | `figs/shrug_validation.png`, `data/reds_shrug_matched.csv` |
 | `09_interviewer_fe.R` | Interviewer fixed effects / variance decomposition | `figs/interviewer_fe.png` |
 | `10_inference_robustness.R` | HC1 vs cluster SE comparison, wild bootstrap | `figs/inference_robustness.png` |
-| `11_jensenius_replication.R` | Replication of Jensenius (2015) with wild bootstrap | `figs/jensenius_replication.png` |
-| `12_munshi_rosenzweig_replication.R` | Replication of Munshi & Rosenzweig (2015) with wild bootstrap | `figs/munshi_rosenzweig_replication.png` |
+| `11_jensenius_replication.R` | Reanalysis of Jensenius (2015) with wild bootstrap | `figs/jensenius_replication.png` |
+| `12_munshi_rosenzweig_replication.R` | Reanalysis of Munshi & Rosenzweig (2016) with wild bootstrap | `figs/munshi_rosenzweig_replication.png` |
 
 ## Dependencies
 
