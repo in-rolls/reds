@@ -13,13 +13,14 @@ library(fixest)
 OUTPUT_DIR <- "figs"
 dir.create(OUTPUT_DIR, showWarnings = FALSE, recursive = TRUE)
 
-cat("MUNSHI & ROSENZWEIG (2015) REPLICATION WITH WILD CLUSTER BOOTSTRAP\n")
+cat("MUNSHI & ROSENZWEIG (2016) REANALYSIS WITH WILD CLUSTER BOOTSTRAP\n")
 cat(strrep("=", 70), "\n")
 cat("Original paper: 'Networks and Misallocation: Insurance, Migration,\n")
 cat("                 and the Rural-Urban Wage Gap'\n")
-cat("American Economic Review, 2015\n\n")
+cat("American Economic Review, 2016\n\n")
 
 set.seed(999)
+dqrng::dqset.seed(999)
 
 d8 <- read_dta("data/replications/munshi_rosenzweig/data/table8a.dta")
 d6 <- read_dta("data/replications/munshi_rosenzweig/data/table6.dta")
@@ -51,22 +52,17 @@ run_table8_regression <- function(outcome, predictors, data, label) {
   se_hc1 <- sqrt(vcovHC(model, type = "HC1")[key_pred, key_pred])
   t_hc1 <- beta / se_hc1
 
-  se_state <- tryCatch(
-    sqrt(vcovCL(model, cluster = data_clean$state, type = "HC1")[key_pred, key_pred]),
-    error = function(e) NA_real_
-  )
+  se_state <- sqrt(vcovCL(model, cluster = data_clean$state, type = "HC1")[key_pred, key_pred])
   t_state <- if (!is.na(se_state)) beta / se_state else NA_real_
 
-  p_boot <- tryCatch({
-    boot_result <- boottest(
-      model,
-      clustid = "state",
-      param = key_pred,
-      B = 999,
-      type = "webb"
-    )
-    boot_result$p_val
-  }, error = function(e) NA_real_)
+  p_boot <- boottest(
+    model,
+    clustid = "state",
+    param = key_pred,
+    B = 9999,
+    type = "webb"
+  )$p_val
+  stopifnot(is.finite(p_boot), is.finite(t_state))
 
   tibble(
     table = "Table 8a",
@@ -125,7 +121,7 @@ results_8 <- results_8 %>%
     verdict = case_when(
       sig_hc1 & sig_state & sig_boot ~ "ROBUST",
       sig_hc1 & !sig_boot ~ "FRAGILE",
-      !sig_hc1 ~ "Not sig",
+      !sig_hc1 & !sig_state & !sig_boot ~ "None",
       TRUE ~ "Mixed"
     )
   )
@@ -156,10 +152,7 @@ run_table6_regression <- function(outcome, predictors, data, label, cluster_var,
     model <- lm(formula, data = data_clean)
     coefs <- coef(model)
     vcov_hc1 <- vcovHC(model, type = "HC1")
-    vcov_clust <- tryCatch(
-      vcovCL(model, cluster = data_clean[[cluster_var]], type = "HC1"),
-      error = function(e) NULL
-    )
+    vcov_clust <- vcovCL(model, cluster = data_clean[[cluster_var]], type = "HC1")
   }
 
   if (nrow(data_clean) < 100) return(NULL)
@@ -170,36 +163,11 @@ run_table6_regression <- function(outcome, predictors, data, label, cluster_var,
   se_hc1 <- sqrt(vcov_hc1[key_pred, key_pred])
   t_hc1 <- beta / se_hc1
 
-  if (!is.null(vcov_clust)) {
-    se_clust <- sqrt(vcov_clust[key_pred, key_pred])
-    t_clust <- beta / se_clust
-  } else {
-    t_clust <- NA_real_
-  }
-
-  if (!include_village_fe) {
-    p_boot <- tryCatch({
-      boot_result <- boottest(
-        model,
-        clustid = cluster_var,
-        param = key_pred,
-        B = 999,
-        type = "webb"
-      )
-      boot_result$p_val
-    }, error = function(e) NA_real_)
-  } else {
-    p_boot <- tryCatch({
-      boot_result <- boottest(
-        model,
-        clustid = "castecode",
-        param = key_pred,
-        B = 999,
-        type = "webb"
-      )
-      boot_result$p_val
-    }, error = function(e) NA_real_)
-  }
+  se_clust <- sqrt(vcov_clust[key_pred, key_pred])
+  t_clust <- beta / se_clust
+  p_boot <- boottest(model, clustid = cluster_var, param = key_pred,
+                     B = 9999, type = "webb")$p_val
+  stopifnot(is.finite(p_boot), is.finite(t_clust))
 
   tibble(
     table = "Table 6",
@@ -284,7 +252,7 @@ results_6 <- results_6 %>%
     verdict = case_when(
       sig_hc1 & sig_clust & sig_boot ~ "ROBUST",
       sig_hc1 & !sig_boot ~ "FRAGILE",
-      !sig_hc1 ~ "Not sig",
+      !sig_hc1 & !sig_clust & !sig_boot ~ "None",
       TRUE ~ "Mixed"
     )
   )
@@ -390,7 +358,7 @@ p4 <- ggplot(results_6_plot, aes(x = reorder(label, -p_boot), y = p_boot)) +
 
 combined <- (p1 | p2) / (p3 | p4) +
   plot_annotation(
-    title = "Munshi & Rosenzweig (2015) Replication: Does Clustering Matter?",
+    title = "Munshi & Rosenzweig (2016) Data: Does Clustering Matter?",
     subtitle = "Networks, migration, and the rural-urban wage gap",
     theme = theme(plot.title = element_text(size = 14, face = "bold"))
   )
@@ -403,10 +371,3 @@ ggsave(
   dpi = 150
 )
 cat(sprintf("\nSaved: %s\n", file.path(OUTPUT_DIR, "munshi_rosenzweig_replication.png")))
-
-cat("\n\nKEY TAKEAWAY\n")
-cat(strrep("=", 70), "\n")
-cat("Table 8a uses wild cluster bootstrap in the original paper (15 states).\n")
-cat("Table 6 uses standard bootstrap with caste clustering (148 castes).\n")
-cat("With many clusters, results are generally stable. With few clusters,\n")
-cat("wild bootstrap is essential for valid inference.\n")

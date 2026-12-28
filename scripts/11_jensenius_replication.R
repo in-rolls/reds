@@ -11,12 +11,13 @@ library(fwildclusterboot)
 OUTPUT_DIR <- "figs"
 dir.create(OUTPUT_DIR, showWarnings = FALSE, recursive = TRUE)
 
-cat("JENSENIUS (2015) REPLICATION WITH WILD CLUSTER BOOTSTRAP\n")
+cat("JENSENIUS (2015) REANALYSIS WITH WILD CLUSTER BOOTSTRAP\n")
 cat(strrep("=", 70), "\n")
 cat("Original paper: 'Development from Representation?'\n")
 cat("AEJ: Applied Economics, Vol. 7, No. 3, pp. 196-220\n\n")
 
 set.seed(42)
+dqrng::dqset.seed(42)
 
 load("data/replications/jensenius/AEJApp-2014-0201_Dataset/devDTA.Rdata")
 devDTA <- as_tibble(devDTA)
@@ -64,22 +65,17 @@ run_regression <- function(varname, label, data) {
   se_hc1 <- sqrt(vcovHC(model, type = "HC1")["treatment", "treatment"])
   t_hc1 <- beta / se_hc1
 
-  se_state <- tryCatch(
-    sqrt(vcovCL(model, cluster = data_clean$State_no_2001_old, type = "HC1")["treatment", "treatment"]),
-    error = function(e) NA_real_
- )
+  se_state <- sqrt(vcovCL(model, cluster = data_clean$State_no_2001_old, type = "HC1")["treatment", "treatment"])
   t_state <- if (!is.na(se_state)) beta / se_state else NA_real_
 
-  p_boot <- tryCatch({
-    boot_result <- boottest(
-      model,
-      clustid = "State_no_2001_old",
-      param = "treatment",
-      B = 999,
-      type = "webb"
-    )
-    boot_result$p_val
-  }, error = function(e) NA_real_)
+  p_boot <- boottest(
+    model,
+    clustid = "State_no_2001_old",
+    param = "treatment",
+    B = 9999,
+    type = "webb"
+  )$p_val
+  stopifnot(is.finite(p_boot), is.finite(t_state))
 
   tibble(
     outcome = label,
@@ -108,7 +104,7 @@ results <- outcomes %>%
     verdict = case_when(
       sig_hc1 & sig_state & sig_boot ~ "ROBUST",
       sig_hc1 & !sig_boot ~ "FRAGILE",
-      !sig_hc1 ~ "Not sig",
+      !sig_hc1 & !sig_state & !sig_boot ~ "None",
       TRUE ~ "Mixed"
     )
   )
@@ -139,7 +135,7 @@ cat(sprintf("\nResults that FLIP (HC1 sig -> bootstrap not sig): %d\n", flips))
 
 fragile <- results %>% filter(sig_hc1, !sig_boot, !is.na(p_boot))
 if (nrow(fragile) > 0) {
-  cat("\nFRAGILE RESULTS (don't trust):\n")
+  cat("\nHC1 ONLY VS BOOTSTRAP:\n")
   fragile %>%
     mutate(msg = sprintf("  - %s: t=%.1f (HC1) but p=%.3f (bootstrap)\n",
                          outcome, t_hc1, p_boot)) %>%
@@ -148,7 +144,7 @@ if (nrow(fragile) > 0) {
 }
 
 robust <- results %>% filter(sig_boot)
-cat("\nROBUST RESULTS (can trust):\n")
+cat("\nBOOTSTRAP P BELOW 0.05:\n")
 if (nrow(robust) > 0) {
   robust %>%
     mutate(msg = sprintf("  - %s: t=%.1f (state), p=%.3f (bootstrap)\n",
@@ -196,8 +192,8 @@ p2 <- ggplot(results_plot, aes(x = reorder(outcome, -p_boot), y = p_boot)) +
 
 combined <- p1 / p2 +
   plot_annotation(
-    title = "Jensenius (2015) Replication: Does Clustering Matter?",
-    subtitle = "Effect of SC reservation on development outcomes",
+    title = "Jensenius (2015) Data: Does Clustering Matter?",
+    subtitle = "Unadjusted differences between SC-reserved and general constituencies",
     theme = theme(plot.title = element_text(size = 14, face = "bold"))
   )
 
@@ -209,8 +205,3 @@ ggsave(
   dpi = 150
 )
 cat(sprintf("\nSaved: %s\n", file.path(OUTPUT_DIR, "jensenius_replication.png")))
-
-cat("\n\nKEY TAKEAWAY\n")
-cat(strrep("=", 70), "\n")
-cat("With only 15 state clusters, wild cluster bootstrap is essential.\n")
-cat("Results that look significant with HC1 may not survive proper inference.\n")
